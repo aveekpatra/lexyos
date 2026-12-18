@@ -1,10 +1,14 @@
 "use client";
 
+import { useEffect } from "react";
 import { useParams } from "next/navigation";
-import type { Id } from "@/convex/_generated/dataModel";
-import TaskDetail from "@/components/task-detail/TaskDetail";
+import { useNav } from "@/lib/lx/nav";
+import { TodayPage } from "@/components/lx/pages/TodayPage";
 
+/** A link to one task: Today, with the task open in the side panel. */
 export default function TaskPage() {
   const params = useParams<{ id: string }>();
-  return <TaskDetail taskId={params.id as Id<"tasks">} />;
+  const nav = useNav();
+  useEffect(() => { nav.openTask(params.id); }, [params.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <TodayPage />;
 }

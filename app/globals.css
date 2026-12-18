@@ -498,3 +498,46 @@
   background: currentColor;
   opacity: 0.55;
 }
+
+/* ─── Lexyos shell (Woday design, same tokens as the Mac app) ───
+ * Black chrome, warm white pages, flat opaque surfaces, one orange accent.
+ * No shadows, no translucent material, no borders used for depth. */
+@theme {
+  --color-lx-chrome: #0d0c0f;
+  --color-lx-chrome-button: #212023;
+  --color-lx-chrome-hover: #2c2b2e;
+  --color-lx-chrome-selection: #222124;
+  --color-lx-chrome-field: #1e1e1e;
+  --color-lx-chrome-icon: #828284;
+  --color-lx-chrome-heading: #5e5e60;
+  --color-lx-chrome-muted: #8e8e90;
+  --color-lx-launcher: #18171a;
+  --color-lx-launcher-chip: #2a292d;
+  --color-lx-canvas: #fefcfb;
+  --color-lx-card: #f7f5f4;
+  --color-lx-pill: #f1efee;
+  --color-lx-row-hover: #f6f4f3;
+  --color-lx-wash: #eae8e6;
+  --color-lx-border: #e5e3e1;
+  --color-lx-accent: #ff4b2e;
+  --color-lx-accent-press: #e8402a;
+  --color-lx-due: #ed5540;
+  --color-lx-ink: #0a0a0a;
+  --color-lx-muted: #a5a5a7;
+  --color-lx-secondary: #646562;
+  --color-lx-tag-grey: #8a8a8c;
+  --color-lx-p1: #f65237;
+  --color-lx-p2: #e7a42b;
+  --color-lx-p3: #4187fa;
+  --color-lx-p4: #ababab;
+}
+
+.lx {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--color-lx-ink);
+}
+.lx ::selection { background: color-mix(in srgb, var(--color-lx-accent) 22%, transparent); }
+.lx-scroll { scrollbar-width: thin; scrollbar-color: rgba(0,0,0,0.14) transparent; }
+.lx-noscroll { scrollbar-width: none; }
+.lx-noscroll::-webkit-scrollbar { display: none; }

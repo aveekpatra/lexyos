@@ -1,16 +1,11 @@
 "use client";
 
-import { Suspense } from "react";
-import KanbanBoard from "@/components/kanban/KanbanBoard";
-import { TimeboxPanel } from "@/components/timebox/TimeboxPanel";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
+/** The old home: Today took its place. */
 export default function TimelinePage() {
-  return (
-    <div className="flex h-full min-h-0 flex-1 overflow-hidden">
-      <Suspense fallback={null}>
-        <KanbanBoard />
-      </Suspense>
-      <TimeboxPanel />
-    </div>
-  );
+  const router = useRouter();
+  useEffect(() => { router.replace("/today"); }, [router]);
+  return null;
 }

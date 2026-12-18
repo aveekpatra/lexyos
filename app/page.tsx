@@ -15,7 +15,7 @@ import { IoPrism } from "react-icons/io5";
 function useAfterSignIn(): string {
   const sp = useSearchParams();
   const r = sp.get("redirect_url") ?? "";
-  return r.startsWith("/") && !r.startsWith("//") ? r : "/timeline";
+  return r.startsWith("/") && !r.startsWith("//") ? r : "/today";
 }
 
 function RedirectToTimeline() {

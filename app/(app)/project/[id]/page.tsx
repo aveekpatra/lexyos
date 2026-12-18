@@ -1,10 +1,9 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import type { Id } from "@/convex/_generated/dataModel";
-import ProjectBoard from "@/components/project-board/ProjectBoard";
+import { TaskListPage } from "@/components/lx/pages/TaskListPage";
 
 export default function ProjectPage() {
   const params = useParams<{ id: string }>();
-  return <ProjectBoard projectId={params.id as Id<"projects">} />;
+  return <TaskListPage key={params.id} projectId={params.id} />;
 }

@@ -2,6 +2,9 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
 const isProtectedRoute = createRouteMatcher([
   "/timeline(.*)",
+  "/today(.*)",
+  "/upcoming(.*)",
+  "/notes(.*)",
   "/task(.*)",
   "/project(.*)",
   "/calendar(.*)",
