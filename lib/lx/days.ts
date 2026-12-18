@@ -17,10 +17,26 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((dateOf(b).getTime() - dateOf(a).getTime()) / 86_400_000);
 }
 
-/** Monday of the week holding `day`. */
+/**
+ * Shared settings the plain helpers read: "Time format" and "Start week on"
+ * (0 Sunday, 1 Monday, 6 Saturday). LxDataProvider keeps them current.
+ */
+const prefs = { use24h: false, weekStartsOn: 1 };
+export function applyDayPrefs(next: { use24h: boolean; weekStartsOn: number }) {
+  prefs.use24h = next.use24h;
+  prefs.weekStartsOn = next.weekStartsOn;
+}
+
+/** First day of the week holding `day`, by the account's "Start week on". */
 export function weekStart(day: string): string {
-  const wd = (dateOf(day).getDay() + 6) % 7;
+  const wd = (dateOf(day).getDay() - prefs.weekStartsOn + 7) % 7;
   return addDays(day, -wd);
+}
+
+/** "M T W T F S S", starting on the account's first weekday. */
+export function weekdayLetters(): string[] {
+  const sundayFirst = ["S", "M", "T", "W", "T", "F", "S"];
+  return Array.from({ length: 7 }, (_, i) => sundayFirst[(prefs.weekStartsOn + i) % 7]);
 }
 
 export function monthStart(day: string): string {
@@ -75,19 +91,11 @@ export function dayNumber(day: string): number {
   return Number(day.slice(8, 10));
 }
 
-const uses12h = (() => {
-  try {
-    return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle?.startsWith("h1") ?? true;
-  } catch {
-    return true;
-  }
-})();
-
-/** "10 am", "10:30 am" (12-hour locales) or "10:00" (24-hour), as the Mac does. */
+/** "10 am", "10:30 am", or "10:00" on a 24-hour clock (the account's "Time format"), as the Mac does. */
 export function formatTime(time: string | undefined | null): string {
   if (!time) return "";
   const [h, m] = time.split(":").map(Number);
-  if (!uses12h) return `${h}:${String(m).padStart(2, "0")}`;
+  if (prefs.use24h) return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   const suffix = h >= 12 ? "pm" : "am";
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return m === 0 ? `${h12} ${suffix}` : `${h12}:${String(m).padStart(2, "0")} ${suffix}`;

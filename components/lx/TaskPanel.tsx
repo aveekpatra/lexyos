@@ -240,7 +240,7 @@ export function MiniCalendar({ selection, onPick, showsToday = false }: { select
         <button type="button" aria-label="Next month" onClick={() => setMonth(D.addMonths(month, 1))} className="flex size-6 items-center justify-center rounded-md text-lx-secondary hover:bg-lx-pill"><IoChevronForward className="size-3" /></button>
       </div>
       <div className="mt-1 grid grid-cols-7">
-        {["M", "T", "W", "T", "F", "S", "S"].map((l, i) => <div key={i} className="flex h-[18px] items-center justify-center text-[10px] font-medium text-lx-muted">{l}</div>)}
+        {D.weekdayLetters().map((l, i) => <div key={i} className="flex h-[18px] items-center justify-center text-[10px] font-medium text-lx-muted">{l}</div>)}
         {days.map((d) => {
           const inMonth = d.slice(0, 7) === month.slice(0, 7);
           const picked = d === selection;

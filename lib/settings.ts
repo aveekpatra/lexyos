@@ -83,7 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   general: {
     defaultView: "overview",
     newTaskPosition: "bottom",
-    defaultDurationMin: 60,
+    defaultDurationMin: 30,
     defaultPriority: "p3",
     completeParentWhenSubtasksDone: false,
     moveDoneToBottom: true,

@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useLx, useLxActions, useDoneOn, blockOf, isEvent, DEFAULT_MINUTES, SNAP, type CalendarItem, type Task } from "@/lib/lx/data";
 import { useNav, type CalendarMode } from "@/lib/lx/nav";
 import * as D from "@/lib/lx/days";
+import { useSettings } from "@/lib/settings";
 import { PillButton, RoundIconButton, DayProgressRing, CompletionCircle, TaskMarker, ringOf } from "@/components/lx/ui";
 import { DRAG_TYPE, TaskMenuItems } from "@/components/lx/TaskRow";
 import { LxMenu, LxMenuCheck, LxMenuRadio } from "@/components/lx/menu";
@@ -159,14 +160,16 @@ function TimeGrid({ days, showDone, showRepeats }: { days: string[]; showDone: b
   }, []);
 
   const key = days.join(",");
+  // "Calendar opens at": the first hour shown on days other than today.
+  const firstHour = useSettings().settings.calendar.dayStartHour;
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    let hour = 8;
+    let hour = firstHour;
     if (days.includes(t)) hour = Math.max(0, new Date().getHours() - 1);
     else {
       const earliest = days.flatMap((d) => items.get(d) ?? []).map((i) => i.start).filter((s): s is number => s != null);
-      if (earliest.length) hour = Math.min(8, Math.floor(Math.min(...earliest) / 60));
+      if (earliest.length) hour = Math.min(firstHour, Math.floor(Math.min(...earliest) / 60));
     }
     el.scrollTop = hour * HOUR - 6;
     // eslint-disable-next-line react-hooks/exhaustive-deps

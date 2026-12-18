@@ -124,6 +124,9 @@ export function TaskRow({ task, day, isRepeat = false, showsDate = true, showsPr
   const project = showsProject ? lx.project(task.projectId) : undefined;
   const subtasks = lx.subtasks.get(task._id) ?? [];
   const due = !done && !isEvent(task) && !!shownDay && shownDay <= D.today();
+  // "Highlight tasks due within": a date coming up this soon turns amber.
+  const withinDays = useSettings().settings.dueDates.indicatorWithinDays;
+  const soon = !done && !isEvent(task) && !!shownDay && shownDay > D.today() && D.daysBetween(D.today(), shownDay) <= withinDays;
   const hasMeta = (showsDate && !!shownDay) || !!start || !!task.recurrence || subtasks.length > 0 || !!project;
   // Plain rows highlight on hover and when open; cards keep their colour.
   const fill = card ? (hovered ? "var(--color-lx-pill)" : "var(--color-lx-card)") : open ? "var(--color-lx-pill)" : hovered ? "var(--color-lx-row-hover)" : "transparent";
@@ -153,7 +156,7 @@ export function TaskRow({ task, day, isRepeat = false, showsDate = true, showsPr
           <div className="mt-[3px] flex flex-wrap items-center gap-1.5">
             {task.recurrence && <IoRepeat className="size-3 text-lx-muted" title="Repeats" />}
             {showsDate && shownDay && (
-              <span className={cn("text-[12.5px]", due && !start && shownDay < D.today() ? "text-lx-due" : "text-lx-muted")}>{D.subtitle(shownDay)}</span>
+              <span className={cn("text-[12.5px]", due && !start && shownDay < D.today() ? "text-lx-due" : soon ? "text-[#E7A42B]" : "text-lx-muted")}>{D.subtitle(shownDay)}</span>
             )}
             {start && <span className={cn("text-[12.5px]", due ? "font-medium text-lx-due" : "text-lx-muted")}>{D.formatTime(start)}</span>}
             {subtasks.length > 0 && (

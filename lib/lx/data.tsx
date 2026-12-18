@@ -14,6 +14,7 @@ import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { normalizeRecurrence, occurrencesBetween } from "@/convex/lib/recurrence";
 import * as D from "@/lib/lx/days";
+import { useSettings, type Settings } from "@/lib/settings";
 
 export type Task = Doc<"tasks">;
 export type Project = Doc<"projects">;
@@ -30,8 +31,17 @@ export const isEvent = (t: Task) => t.source === "google_calendar";
 export const isDone = (t: Task) => t.status === "done";
 export const startTime = (t: Task) => t.scheduledStartTime ?? t.dueTime ?? undefined;
 
-export const DEFAULT_MINUTES = 30;
-export const SNAP = 15;
+/** "Default duration" and "Time increments", kept current from the account settings. */
+export let DEFAULT_MINUTES = 30;
+export let SNAP = 15;
+
+/** Points the plain helpers at the account's settings; returns a key that changes with them. */
+function applySettings(s: Settings): string {
+  DEFAULT_MINUTES = Math.max(5, s.general.defaultDurationMin);
+  SNAP = Math.max(5, s.calendar.snapMinutes);
+  D.applyDayPrefs({ use24h: s.calendar.timeFormat === "24h", weekStartsOn: s.calendar.weekStartsOn });
+  return `${DEFAULT_MINUTES}/${SNAP}/${s.calendar.timeFormat}/${s.calendar.weekStartsOn}`;
+}
 
 /** A timed task's block in minutes, or null when it is all-day or untimed. */
 export function blockOf(t: Pick<Task, "isAllDay" | "scheduledStartTime" | "scheduledEndTime" | "dueTime">) {
@@ -57,6 +67,8 @@ export interface CalendarItem {
 
 interface LxData {
   loaded: boolean;
+  /** Changes with the settings the helpers read, so pages redraw with them. */
+  prefsKey: string;
   open: Task[];
   projects: Project[];
   archived: Project[];
@@ -85,6 +97,8 @@ const boardOrder = (a: Task, b: Task) => {
 export function LxDataProvider({ children }: { children: ReactNode }) {
   const openRaw = useQuery(api.tasks.listOpen, {});
   const projectsRaw = useQuery(api.projects.list, {});
+  const { settings } = useSettings();
+  const prefsKey = applySettings(settings);
 
   const value = useMemo<LxData>(() => {
     const t = D.today();
@@ -202,9 +216,9 @@ export function LxDataProvider({ children }: { children: ReactNode }) {
       open, projects, archived, byId, byDay, overdue, undated, openCount, subtasks,
       project: (id) => (id ? projectsById.get(id) : undefined),
       task: (id) => (id ? byId.get(id) : undefined),
-      calendarItems, search,
+      calendarItems, search, prefsKey,
     };
-  }, [openRaw, projectsRaw]);
+  }, [openRaw, projectsRaw, prefsKey]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -225,6 +239,8 @@ export function useLxActions() {
   const update = useMutation(api.tasks.update);
   const toggle = useMutation(api.tasks.toggleComplete);
   const remove = useMutation(api.tasks.remove);
+  const { settings } = useSettings();
+  const { defaultPriority, newTaskPosition } = settings.general;
 
   return {
     createTask: useCallback(async (input: {
@@ -237,7 +253,9 @@ export function useLxActions() {
         title,
         dueDate: input.day,
         projectId: input.projectId as Id<"projects"> | undefined,
-        priority: input.priority,
+        // New tasks take the account's default priority and place; subtasks keep theirs.
+        priority: input.priority ?? (input.parentTaskId ? undefined : defaultPriority),
+        placeAtTop: !input.parentTaskId && newTaskPosition === "top" ? true : undefined,
         status: input.status,
         columnId: input.columnId,
         parentTaskId: input.parentTaskId as Id<"tasks"> | undefined,
@@ -247,7 +265,7 @@ export function useLxActions() {
         userDate: D.today(),
         syncTimeZone: zone(),
       } as never);
-    }, [create]),
+    }, [create, defaultPriority, newTaskPosition]),
     update: useCallback((task: Pick<Task, "_id">, patch: Record<string, unknown>) =>
       update({ id: task._id, userDate: D.today(), syncTimeZone: zone(), ...patch } as never), [update]),
     toggleComplete: useCallback((task: Pick<Task, "_id">) =>
