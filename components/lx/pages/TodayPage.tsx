@@ -15,6 +15,8 @@ import { PageHeader, PillButton, RoundIconButton } from "@/components/lx/ui";
 import { TaskRow, NewTaskRow, useDropTarget } from "@/components/lx/TaskRow";
 import { LxMenu, LxMenuCheck, LxMenuItem, LxMenuSeparator } from "@/components/lx/menu";
 import { usePersistedFlag } from "@/components/lx/pages/prefs";
+import { useCreateFromDraft } from "@/components/lx/TaskOptions";
+import { useSettings } from "@/lib/settings";
 import { catchUpOverdue } from "@/components/lx/pages/overdue";
 
 export function TodayPage() {
@@ -30,6 +32,10 @@ export function TodayPage() {
   const done = items.filter((i) => i.task.status === "done");
   const overdue = day === t ? items.filter((i) => i.isOverdue) : [];
   const page = useDropTarget((id) => { const task = lx.task(id); if (task) void a.moveToDay(task, day); });
+  const createFromDraft = useCreateFromDraft();
+  // The add row sits at one end, as Settings' new task placement says: never between open and done.
+  const addOnTop = useSettings().settings.general.newTaskPosition === "top";
+  const addRow = <NewTaskRow defaults={{ day }} onCreate={(title, draft) => createFromDraft(title, draft)} />;
 
   return (
     <div {...page.props} className={cn("flex h-full flex-col", page.targeted && "ring-2 ring-inset ring-lx-accent/50 rounded-[18px]")}>
@@ -59,9 +65,10 @@ export function TodayPage() {
               </div>
             )}
             <div className="-mx-2 space-y-px">
+              {addOnTop && addRow}
               {open.map((i) => <TaskRow key={i.id} task={i.task} day={i.day} isRepeat={i.isRepeat} showsDate={false} />)}
-              <NewTaskRow onCreate={(title) => a.createTask({ title, day })} />
               {done.map((i) => <TaskRow key={i.id} task={i.task} day={i.day} showsDate={false} />)}
+              {!addOnTop && addRow}
             </div>
           </div>
         </div>

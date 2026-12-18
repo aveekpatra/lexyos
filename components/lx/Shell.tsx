@@ -9,10 +9,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useClerk } from "@clerk/nextjs";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import {
   IoAdd, IoCalendarClearOutline, IoCalendarNumber, IoCalendarNumberOutline, IoCalendarClear, IoCheckbox, IoCheckboxOutline,
-  IoChevronBack, IoChevronDown, IoChevronForward, IoCreateOutline, IoEllipsisHorizontal, IoFolderOutline, IoFlag,
+  IoChevronBack, IoChevronDown, IoChevronForward, IoCreateOutline, IoEllipsisHorizontal, IoFolderOutline,
   IoReader, IoReaderOutline, IoReturnDownBack, IoSearch, IoSparkles, IoSunny, IoSunnyOutline, IoFileTrayOutline,
   IoPartlySunnyOutline, IoCalendarOutline, IoSettingsOutline, IoLogOutOutline, IoPencil, IoCopyOutline, IoArchiveOutline,
   IoTrashOutline, IoTextOutline,
@@ -20,7 +20,7 @@ import {
 import { TbLayoutSidebar, TbLayoutSidebarRight } from "react-icons/tb";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
-import { useLx, useLxActions, dayOf, PRIORITY_LABEL, PRIORITY_RING, type Priority, type Project, type Task } from "@/lib/lx/data";
+import { useLx, useLxActions, dayOf, PRIORITY_RING, type Project, type Task } from "@/lib/lx/data";
 import { useNav } from "@/lib/lx/nav";
 import * as D from "@/lib/lx/days";
 import { TaskMarker, ringOf } from "@/components/lx/ui";
@@ -30,6 +30,10 @@ import { ProjectGlyph } from "@/components/ui/project-glyph";
 import { SideRail } from "@/components/lx/SideRail";
 import { TaskPanel } from "@/components/lx/TaskPanel";
 import { DRAG_TYPE } from "@/components/lx/TaskRow";
+import { usePersisted } from "@/lib/lx/store";
+import { MiniCalendar } from "@/components/lx/TaskPanel";
+import { TaskOptionsBar, useCreateFromDraft, useDraftDefaults, type TaskDraft } from "@/components/lx/TaskOptions";
+import { Popover } from "@base-ui/react/popover";
 
 const PAGES = [
   { href: "/today", label: "Today", icon: IoSunnyOutline, filled: IoSunny },
@@ -120,17 +124,67 @@ function TopBar({ panelVisible }: { panelVisible: boolean }) {
 
 /* ─── search ─── */
 
+/** One result in the top bar's search. */
+type Hit =
+  | { kind: "task"; id: string; task: Task }
+  | { kind: "note"; id: string; note: { _id: string; notebookId: string; title: string; snippet: string } }
+  | { kind: "project"; id: string; project: Project }
+  | { kind: "notebook"; id: string; book: { _id: string; name: string; icon?: string; color?: string; noteCount?: number } }
+  | { kind: "page"; id: string; href: string; label: string; icon: ReactNode };
+
+const SEARCH_PAGES = [
+  ...PAGES.map((p) => ({ href: p.href, label: p.label, Icon: p.icon })),
+  { href: "/settings", label: "Settings", Icon: IoSettingsOutline },
+];
+
+/**
+ * "Search, or create anything...": tasks, notes (title and text), projects,
+ * notebooks and pages as you type. Arrows move across every group; Enter
+ * opens the highlighted one, or files a new task in the Inbox.
+ */
 function SearchField() {
   const lx = useLx();
   const nav = useNav();
+  const router = useRouter();
   const { createTask } = useLxActions();
+  const [, setNotebook] = usePersisted<string | null>("lx.notes.notebook", null);
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const matches = useMemo(() => lx.search(query).slice(0, 8), [lx, query]);
-  const showing = focused && query.trim().length > 0;
-  const selected = Math.min(index, matches.length);
+  const q = query.trim();
+  const showing = focused && q.length > 0;
+  const noteMatches = useQuery(api.notes.search, showing ? { query: q, limit: 6 } : "skip");
+  const titles = useQuery(api.notes.titles, focused ? {} : "skip");
+  const notebooks = useQuery(api.notebooks.list, focused ? {} : "skip");
+
+  const groups = useMemo(() => {
+    if (!q) return [] as { title: string; hits: Hit[] }[];
+    const lower = q.toLowerCase();
+    const out: { title: string; hits: Hit[] }[] = [];
+    const tasks = lx.search(q).slice(0, 6).map((task): Hit => ({ kind: "task", id: "task:" + task._id, task }));
+    if (tasks.length) out.push({ title: "Tasks", hits: tasks });
+    // The server's matches (title and text) first; known titles fill in at once while it answers.
+    const seen = new Set<string>();
+    const notes: Hit[] = [];
+    for (const n of noteMatches ?? []) if (!seen.has(n._id)) { seen.add(n._id); notes.push({ kind: "note", id: "note:" + n._id, note: n }); }
+    for (const n of titles ?? []) {
+      if (n.title.toLowerCase().includes(lower) && !seen.has(n._id)) { seen.add(n._id); notes.push({ kind: "note", id: "note:" + n._id, note: { ...n, snippet: "" } }); }
+    }
+    if (notes.length) out.push({ title: "Notes", hits: notes.slice(0, 6) });
+    const projects = lx.projects.filter((p) => p.name.toLowerCase().includes(lower)).slice(0, 4)
+      .map((project): Hit => ({ kind: "project", id: "project:" + project._id, project }));
+    if (projects.length) out.push({ title: "Projects", hits: projects });
+    const books = (notebooks ?? []).filter((b) => b.name.toLowerCase().includes(lower)).slice(0, 3)
+      .map((book): Hit => ({ kind: "notebook", id: "notebook:" + book._id, book }));
+    if (books.length) out.push({ title: "Notebooks", hits: books });
+    const pages = SEARCH_PAGES.filter((p) => p.label.toLowerCase().includes(lower))
+      .map((p): Hit => ({ kind: "page", id: "page:" + p.href, href: p.href, label: p.label, icon: <p.Icon /> }));
+    if (pages.length) out.push({ title: "Go to", hits: pages });
+    return out;
+  }, [q, lx, noteMatches, titles, notebooks]);
+  const hits = groups.flatMap((g) => g.hits);
+  const selected = Math.min(index, hits.length);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -141,15 +195,24 @@ function SearchField() {
   }, []);
 
   const end = () => { setQuery(""); input.current?.blur(); };
-  const openMatch = (t: Task) => { nav.openTask(t._id); end(); };
-  const create = async () => {
-    const title = query.trim();
-    if (!title) return;
+  const open = (hit: Hit) => {
+    switch (hit.kind) {
+      case "task": nav.openTask(hit.task._id); break;
+      case "note": router.push(`/notes/${hit.note._id}`); break;
+      case "project": router.push(`/project/${hit.project._id}`); break;
+      case "notebook": setNotebook(hit.book._id); router.push("/notes"); break;
+      case "page": router.push(hit.href); break;
+    }
     end();
-    const id = await createTask({ title });
+  };
+  const create = async () => {
+    if (!q) return;
+    end();
+    const id = await createTask({ title: q });
     if (id) nav.openTask(id as string);
   };
 
+  let offset = 0;
   return (
     <div className="relative">
       <div className={cn("flex h-8 items-center gap-2 rounded-full bg-lx-chrome-field px-3.5", focused && "ring-1 ring-white/[0.12]")}>
@@ -161,9 +224,9 @@ function SearchField() {
           onFocus={() => { setFocused(true); nav.setComposerOpen(false); }}
           onBlur={() => setTimeout(() => setFocused(false), 150)}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") { e.preventDefault(); setIndex(Math.min(matches.length, selected + 1)); }
+            if (e.key === "ArrowDown") { e.preventDefault(); setIndex(Math.min(hits.length, selected + 1)); }
             if (e.key === "ArrowUp") { e.preventDefault(); setIndex(Math.max(0, selected - 1)); }
-            if (e.key === "Enter") { e.preventDefault(); if (matches[selected]) openMatch(matches[selected]); else void create(); }
+            if (e.key === "Enter") { e.preventDefault(); if (hits[selected]) open(hits[selected]); else void create(); }
             if (e.key === "Escape") end();
           }}
           placeholder="Search, or create anything..."
@@ -173,17 +236,24 @@ function SearchField() {
       </div>
       {showing && (
         <div className="absolute left-1/2 top-[38px] z-[60] w-[520px] -translate-x-1/2 rounded-2xl bg-lx-launcher p-2" onMouseDown={(e) => e.preventDefault()}>
-          {matches.length > 0 && <LauncherLabel>Tasks</LauncherLabel>}
-          {matches.map((t, i) => <ResultRow key={t._id} task={t} selected={selected === i} onClick={() => openMatch(t)} />)}
+          {groups.map((g) => (
+            <div key={g.title}>
+              <LauncherLabel>{g.title}</LauncherLabel>
+              {g.hits.map((hit) => {
+                const i = offset++;
+                return <ResultRow key={hit.id} hit={hit} selected={selected === i} notebooks={notebooks ?? []} onClick={() => open(hit)} />;
+              })}
+            </div>
+          ))}
           <LauncherLabel>Create</LauncherLabel>
           <button type="button" onClick={() => void create()}
-            className={cn("flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left", selected === matches.length && "bg-white/[0.08]")}>
+            className={cn("flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left", selected === hits.length && "bg-white/[0.08]")}>
             <span className="flex size-[22px] items-center justify-center rounded-full bg-lx-accent text-white"><IoAdd className="size-3.5" /></span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-semibold text-white">{query.trim()}</span>
+              <span className="block truncate text-[14px] font-semibold text-white">{q}</span>
               <span className="block text-[12px] text-lx-chrome-muted">New task in the Inbox</span>
             </span>
-            {selected === matches.length && <IoReturnDownBack className="size-3.5 text-lx-chrome-muted" />}
+            {selected === hits.length && <IoReturnDownBack className="size-3.5 text-lx-chrome-muted" />}
           </button>
         </div>
       )}
@@ -195,20 +265,60 @@ function LauncherLabel({ children }: { children: ReactNode }) {
   return <div className="px-2.5 pb-1 pt-2 text-[12px] font-semibold text-lx-chrome-muted">{children}</div>;
 }
 
-function ResultRow({ task, selected, onClick }: { task: Task; selected: boolean; onClick: () => void }) {
+function ResultRow({ hit, selected, notebooks, onClick }: {
+  hit: Hit; selected: boolean; notebooks: { _id: string; name: string }[]; onClick: () => void;
+}) {
   const lx = useLx();
-  const project = lx.project(task.projectId);
-  const day = dayOf(task);
+  const muted = "text-[12.5px] text-lx-chrome-muted";
+  let icon: ReactNode, title: string, sub: string | undefined, trailing: ReactNode = null;
+  switch (hit.kind) {
+    case "task": {
+      const project = lx.project(hit.task.projectId);
+      const day = dayOf(hit.task);
+      icon = <TaskMarker state={hit.task.status === "done" ? "done" : "open"} color={ringOf(hit.task)} size={18} />;
+      title = hit.task.title;
+      trailing = <>
+        {project && <span className={cn("flex items-center gap-1.5", muted)}><span className="size-1.5 rounded-full" style={{ background: project.color }} />{project.name}</span>}
+        {day && <span className={muted}>{D.short(day)}</span>}
+      </>;
+      break;
+    }
+    case "note": {
+      const book = notebooks.find((b) => b._id === hit.note.notebookId);
+      icon = <IoTextOutline className="size-[15px] text-lx-chrome-muted" />;
+      title = hit.note.title || "Untitled";
+      sub = hit.note.snippet || undefined;
+      trailing = book && <span className={cn("truncate", muted)}>{book.name}</span>;
+      break;
+    }
+    case "project": {
+      const count = lx.openCount.get(hit.project._id) ?? 0;
+      icon = <ProjectGlyph icon={hit.project.icon} className="size-[15px]" style={{ color: hit.project.color }} />;
+      title = hit.project.name;
+      trailing = <span className={muted}>{count === 1 ? "1 open" : `${count} open`}</span>;
+      break;
+    }
+    case "notebook": {
+      const count = hit.book.noteCount ?? 0;
+      icon = <ProjectGlyph icon={hit.book.icon ?? "IoBook"} className="size-[15px]" style={{ color: hit.book.color ?? "#8b5cf6" }} />;
+      title = hit.book.name;
+      trailing = <span className={muted}>{count === 1 ? "1 note" : `${count} notes`}</span>;
+      break;
+    }
+    case "page":
+      icon = <span className="text-lx-chrome-muted [&_svg]:size-[15px]">{hit.icon}</span>;
+      title = hit.label;
+      trailing = <span className={muted}>Page</span>;
+      break;
+  }
   return (
     <button type="button" onClick={onClick} className={cn("flex w-full items-center gap-3 rounded-[10px] px-2.5 py-[7px] text-left", selected && "bg-white/[0.08]")}>
-      <span className="flex w-[22px] justify-center"><TaskMarker state={task.status === "done" ? "done" : "open"} color={ringOf(task)} size={18} /></span>
-      <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-white">{task.title}</span>
-      {project && (
-        <span className="flex items-center gap-1.5 text-[12.5px] text-lx-chrome-muted">
-          <span className="size-1.5 rounded-full" style={{ background: project.color }} />{project.name}
-        </span>
-      )}
-      {day && <span className="text-[12.5px] text-lx-chrome-muted">{D.short(day)}</span>}
+      <span className="flex w-[22px] justify-center">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14px] font-medium text-white">{title}</span>
+        {sub && <span className="block truncate text-[12px] text-lx-chrome-muted">{sub}</span>}
+      </span>
+      {trailing}
     </button>
   );
 }
@@ -392,30 +502,32 @@ function ProjectRow({ project, count, selected, onEdit, onDelete }: {
 /* ─── New task modal ─── */
 
 function Composer() {
-  const lx = useLx();
   const nav = useNav();
   const pathname = usePathname();
-  const { createTask } = useLxActions();
+  const createFromDraft = useCreateFromDraft();
+  const fresh = useDraftDefaults();
   const t = D.today();
   const projectFromPage = pathname.startsWith("/project/") ? pathname.split("/")[2] : undefined;
   const [title, setTitle] = useState("");
-  const [day, setDay] = useState<string | undefined>(pathname.startsWith("/today") ? nav.planDay : projectFromPage ? undefined : t);
-  const [projectId, setProjectId] = useState<string | undefined>(projectFromPage);
-  const [priority, setPriority] = useState<Priority>("p3");
+  // Start where the user is: the planned day on Today, the open project.
+  const [draft, setDraft] = useState<TaskDraft>(() => fresh({
+    day: pathname.startsWith("/today") ? nav.planDay : projectFromPage ? undefined : t, projectId: projectFromPage,
+  }));
   const [saving, setSaving] = useState(false);
+  const [picking, setPicking] = useState(false);
   const days: { label: string; value?: string; icon: ReactNode }[] = [
     { label: "Inbox", value: undefined, icon: <IoFileTrayOutline /> },
     { label: "Today", value: t, icon: <IoSunnyOutline /> },
     { label: "Tomorrow", value: D.addDays(t, 1), icon: <IoPartlySunnyOutline /> },
     { label: "Next week", value: D.addDays(t, 7), icon: <IoCalendarOutline /> },
   ];
-  const project = lx.project(projectId);
+  const otherDay = draft.day && !days.some((d) => d.value === draft.day) ? draft.day : undefined;
   const close = () => nav.setComposerOpen(false);
   const add = async () => {
     if (!title.trim() || saving) return;
     setSaving(true);
     try {
-      const id = await createTask({ title, day, projectId, priority });
+      const id = await createFromDraft(title, draft);
       close();
       if (id) nav.openTask(id as string);
     } finally {
@@ -424,7 +536,7 @@ function Composer() {
   };
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !picking) close(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
@@ -432,30 +544,31 @@ function Composer() {
   return (
     <div className="fixed inset-0 z-[75] flex items-center justify-center">
       <div className="absolute inset-0 bg-black/[0.28] animate-in fade-in duration-150" onClick={close} />
-      <div className="relative -mt-[120px] w-[470px] rounded-2xl bg-lx-launcher p-4 animate-in fade-in zoom-in-[0.97] duration-150">
+      <div className="relative -mt-[120px] w-[500px] rounded-2xl bg-lx-launcher p-4 animate-in fade-in zoom-in-[0.97] duration-150">
         <div className="flex items-center gap-2.5">
-          <TaskMarker state="open" color={PRIORITY_RING[priority]} size={20} />
+          <TaskMarker state="open" color={PRIORITY_RING[draft.priority]} size={20} />
           <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") void add(); }}
             placeholder="New task" className="min-w-0 flex-1 bg-transparent text-[17px] font-semibold text-white outline-none placeholder:text-lx-chrome-muted" />
         </div>
-        <div className="mt-3.5 flex gap-1.5">
+        <div className="mt-3.5 flex flex-wrap gap-1.5">
           {days.map((d) => (
-            <LauncherChip key={d.label} selected={day === d.value} icon={d.icon} onClick={() => setDay(d.value)}>{d.label}</LauncherChip>
+            <LauncherChip key={d.label} selected={draft.day === d.value} icon={d.icon} onClick={() => setDraft({ ...draft, day: d.value })}>{d.label}</LauncherChip>
           ))}
+          {/* Any other date: shows it once picked. */}
+          <Popover.Root open={picking} onOpenChange={setPicking}>
+            <Popover.Trigger render={<span><LauncherChip selected={!!otherDay} icon={<IoCalendarNumberOutline />}>{otherDay ? D.short(otherDay) : "Date"}</LauncherChip></span>} />
+            <Popover.Portal>
+              <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-[80]">
+                <Popover.Popup className="lx w-[262px] rounded-xl border border-lx-border bg-white p-3 outline-none">
+                  <MiniCalendar selection={draft.day ?? t} onPick={(d) => { setDraft({ ...draft, day: d }); setPicking(false); }} />
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
         </div>
-        <div className="mt-3.5 flex items-center gap-1.5">
-          <LxMenu align="start" trigger={
-            <span><LauncherChip icon={project ? <ProjectGlyph icon={project.icon} className="size-3" style={{ color: project.color }} /> : <IoFolderOutline />}>{project?.name ?? "No project"}</LauncherChip></span>}>
-            <LxMenuItem onClick={() => setProjectId(undefined)}>No project</LxMenuItem>
-            <LxMenuSeparator />
-            {lx.projects.map((p) => <LxMenuItem key={p._id} onClick={() => setProjectId(p._id)}>{p.name}</LxMenuItem>)}
-          </LxMenu>
-          <LxMenu align="start" trigger={
-            <span><LauncherChip icon={<IoFlag style={{ color: PRIORITY_RING[priority] }} />}>{PRIORITY_LABEL[priority]}</LauncherChip></span>}>
-            {(["p1", "p2", "p3", "p4"] as Priority[]).map((p) => <LxMenuItem key={p} onClick={() => setPriority(p)}>{PRIORITY_LABEL[p]}</LxMenuItem>)}
-          </LxMenu>
-          <div className="flex-1" />
+        <div className="mt-3.5"><TaskOptionsBar draft={draft} onChange={setDraft} dark showsDate={false} /></div>
+        <div className="mt-3.5 flex items-center justify-end gap-1.5">
           <button type="button" onClick={close} className="h-8 rounded-full bg-lx-launcher-chip px-4 text-[13.5px] font-semibold text-white/[0.88] outline-none hover:bg-[#333236]">Cancel</button>
           <button type="button" onClick={() => void add()} disabled={!title.trim() || saving}
             className="h-8 rounded-full bg-lx-accent px-4 text-[13.5px] font-semibold text-white outline-none hover:bg-lx-accent-press disabled:bg-lx-launcher-chip disabled:text-lx-chrome-muted">

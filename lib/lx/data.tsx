@@ -203,12 +203,17 @@ export function LxDataProvider({ children }: { children: ReactNode }) {
       if (!query) return [];
       const num = query.startsWith("#") ? Number(query.slice(1)) : null;
       const out: Task[] = [];
+      const inText: Task[] = [];
       for (const task of byId.values()) {
-        if (num != null && !Number.isNaN(num) ? task.number === num : task.title.toLowerCase().includes(query)) out.push(task);
+        if (num != null && !Number.isNaN(num)) { if (task.number === num) out.push(task); }
+        else if (task.title.toLowerCase().includes(query)) out.push(task);
+        else if (task.description?.toLowerCase().includes(query)) inText.push(task);
       }
-      // Your own tasks before calendar events, then the nearest date first.
+      // Your own tasks before calendar events, then the nearest date first;
+      // tasks that only mention it in their description come after.
       const distance = (x: Task) => { const d = dayOf(x); return d ? Math.abs(D.daysBetween(t, d)) : 0; };
-      return out.sort((a, b) => Number(isEvent(a)) - Number(isEvent(b)) || distance(a) - distance(b)).slice(0, 40);
+      const order = (a: Task, b: Task) => Number(isEvent(a)) - Number(isEvent(b)) || distance(a) - distance(b);
+      return [...out.sort(order), ...inText.sort(order)].slice(0, 40);
     };
 
     return {
@@ -245,7 +250,7 @@ export function useLxActions() {
   return {
     createTask: useCallback(async (input: {
       title: string; day?: string; projectId?: string; priority?: Priority; status?: Task["status"];
-      columnId?: string; parentTaskId?: string; start?: string; end?: string;
+      columnId?: string; parentTaskId?: string; start?: string; end?: string; recurrence?: Record<string, unknown>;
     }) => {
       const title = input.title.trim();
       if (!title) return null;
@@ -262,6 +267,7 @@ export function useLxActions() {
         dueTime: input.start,
         scheduledStartTime: input.start,
         scheduledEndTime: input.start ? input.end : undefined,
+        recurrence: input.recurrence,
         userDate: D.today(),
         syncTimeZone: zone(),
       } as never);

@@ -13,6 +13,8 @@ import { useLx, useLxActions, useDoneOn, isEvent, type CalendarItem } from "@/li
 import * as D from "@/lib/lx/days";
 import { PageHeader, PillButton, RoundIconButton, IconSegments, DayProgressRing } from "@/components/lx/ui";
 import { TaskRow, NewTaskRow, useDropTarget } from "@/components/lx/TaskRow";
+import { useCreateFromDraft } from "@/components/lx/TaskOptions";
+import { useSettings } from "@/lib/settings";
 import { usePersisted } from "@/components/lx/pages/prefs";
 
 type Layout = "list" | "board";
@@ -63,9 +65,18 @@ export function UpcomingPage() {
   );
 }
 
+/** The day's add row, at the end Settings' new task placement says. */
+function useAddRow(day: string) {
+  const createFromDraft = useCreateFromDraft();
+  const onTop = useSettings().settings.general.newTaskPosition === "top";
+  const row = <NewTaskRow placeholder="Add task" defaults={{ day }} onCreate={(title, draft) => createFromDraft(title, draft)} />;
+  return { onTop, row };
+}
+
 function DayRow({ day, items }: { day: string; items: CalendarItem[] }) {
   const lx = useLx();
   const a = useLxActions();
+  const add = useAddRow(day);
   const drop = useDropTarget((id) => { const task = lx.task(id); if (task) void a.moveToDay(task, day); });
   return (
     <div {...drop.props} className={cn("flex items-start gap-4 rounded-[14px] p-1.5", drop.targeted && "bg-lx-accent/[0.06]")}>
@@ -74,9 +85,10 @@ function DayRow({ day, items }: { day: string; items: CalendarItem[] }) {
         <div className="text-[13px] text-lx-muted">{D.short(day)}</div>
       </div>
       <div className="min-w-0 flex-1 space-y-2">
+        {add.onTop && add.row}
         {items.map((i) => <TaskRow key={i.id} task={i.task} day={i.day} isRepeat={i.isRepeat} showsDate={false} variant="card" />)}
         {items.length === 0 && <div className="rounded-xl bg-lx-card/60 px-3 py-3 text-[13.5px] text-lx-muted">Nothing planned</div>}
-        <NewTaskRow placeholder="Add task" onCreate={(title) => a.createTask({ title, day })} />
+        {!add.onTop && add.row}
       </div>
     </div>
   );
@@ -85,6 +97,7 @@ function DayRow({ day, items }: { day: string; items: CalendarItem[] }) {
 function DayColumn({ day, items }: { day: string; items: CalendarItem[] }) {
   const lx = useLx();
   const a = useLxActions();
+  const add = useAddRow(day);
   const drop = useDropTarget((id) => { const task = lx.task(id); if (task) void a.moveToDay(task, day); });
   const open = items.filter((i) => i.task.status !== "done");
   const done = items.filter((i) => i.task.status === "done");
@@ -97,9 +110,10 @@ function DayColumn({ day, items }: { day: string; items: CalendarItem[] }) {
         <span className="self-center"><DayProgressRing done={done.length} total={items.filter((i) => !isEvent(i.task)).length} /></span>
       </div>
       <div className="lx-noscroll min-h-0 flex-1 space-y-2 overflow-y-auto pb-5">
+        {add.onTop && add.row}
         {open.map((i) => <TaskRow key={i.id} task={i.task} day={i.day} isRepeat={i.isRepeat} showsDate={false} variant="card" />)}
-        <NewTaskRow placeholder="Add task" onCreate={(title) => a.createTask({ title, day })} />
         {done.map((i) => <TaskRow key={i.id} task={i.task} day={i.day} showsDate={false} variant="card" />)}
+        {!add.onTop && add.row}
       </div>
     </div>
   );

@@ -5,10 +5,10 @@
  * the title, and one quiet meta line. Hover shows play and more in a flat
  * grey pill; the title fades out under it. Open rows keep their colour.
  */
-import { useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { IoEllipsisHorizontal, IoPlay, IoRepeat, IoCheckmarkCircleOutline, IoCloseCircleOutline, IoTrashOutline, IoOpenOutline, IoListOutline } from "react-icons/io5";
 import { cn } from "@/lib/utils";
-import { useLx, useLxActions, dayOf, startTime, isEvent, PRIORITY_LABEL, type Task, type Priority } from "@/lib/lx/data";
+import { useLx, useLxActions, dayOf, startTime, isEvent, PRIORITY_LABEL, PRIORITY_RING, type Task, type Priority } from "@/lib/lx/data";
 import { useNav } from "@/lib/lx/nav";
 import * as D from "@/lib/lx/days";
 import { CompletionCircle, TaskMarker, ringOf, ProjectChip, Tag, FloatingPill, PillIcon } from "@/components/lx/ui";
@@ -16,6 +16,7 @@ import { LxMenu, LxMenuItem, LxMenuSeparator, LxSubmenu } from "@/components/lx/
 import { startFocus } from "@/lib/focus-store";
 import { useSettings } from "@/lib/settings";
 import { useMarkMissed } from "@/components/tasks/outcome";
+import { TaskOptionsBar, useDraftDefaults, type TaskDraft, type DraftDefaults } from "@/components/lx/TaskOptions";
 
 /* ─── drag and drop ─── */
 
@@ -195,28 +196,67 @@ function RowMenu({ task, onOpenChange }: { task: Task; onOpenChange: (v: boolean
 
 /* ─── new task ─── */
 
-export function NewTaskRow({ placeholder = "New task", onCreate, autoFocus }: {
-  placeholder?: string; onCreate: (title: string) => Promise<unknown> | void; autoFocus?: boolean;
+/**
+ * "New task": an empty ring and a field; Enter files the task and keeps
+ * typing. While it is in use, the options bar under it sets the date, time,
+ * priority, project and repeat; they start from where the row sits.
+ */
+export function NewTaskRow({ placeholder = "New task", onCreate, autoFocus, defaults }: {
+  placeholder?: string; onCreate: (title: string, draft: TaskDraft) => Promise<unknown> | void; autoFocus?: boolean; defaults?: DraftDefaults;
 }) {
-  const [draft, setDraft] = useState("");
+  const fresh = useDraftDefaults();
+  const [text, setText] = useState("");
+  // The options the user changed; null follows the row's defaults.
+  const [custom, setCustom] = useState<TaskDraft | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [engaged, setEngaged] = useState(false);
+  const draft = custom ?? fresh(defaults);
+  const expanded = focused || engaged || text.length > 0 || custom != null;
+  const row = useRef<HTMLDivElement>(null);
+  // A click anywhere else, outside the bar's own menus and pickers, lets it close.
+  useEffect(() => {
+    if (!engaged) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement;
+      if (row.current?.contains(target) || target.closest('[role="menu"], [role="dialog"]')) return;
+      setEngaged(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [engaged]);
+  const reset = (input?: HTMLInputElement) => { setText(""); setCustom(null); setEngaged(false); input?.blur(); };
   return (
-    <div className="flex items-center gap-2.5 px-2 py-[7px]">
-      <span className="flex size-[22px] items-center justify-center"><span className="size-[19px] rounded-full border-[1.6px] border-[#CBCBC9]" /></span>
-      <input
-        value={draft}
-        autoFocus={autoFocus}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && draft.trim()) {
-            const title = draft;
-            setDraft("");
-            void onCreate(title);
-          }
-          if (e.key === "Escape") { setDraft(""); (e.target as HTMLInputElement).blur(); }
-        }}
-        placeholder={placeholder}
-        className="min-w-0 flex-1 bg-transparent text-[14.5px] font-medium text-lx-ink outline-none placeholder:text-[#9A9A98]"
-      />
+    <div ref={row} className="px-2 py-[7px]"
+      // A menu or picker opened from the bar keeps it open until it is done with.
+      onPointerDownCapture={(e) => { if ((e.target as HTMLElement).closest("[data-options]")) setEngaged(true); }}>
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-[22px] items-center justify-center">
+          <span className="size-[19px] rounded-full border-[1.6px]" style={{ borderColor: expanded ? PRIORITY_RING[draft.priority] : "#CBCBC9" }} />
+        </span>
+        <input
+          value={text}
+          autoFocus={autoFocus}
+          onChange={(e) => setText(e.target.value)}
+          onFocus={() => { setFocused(true); setEngaged(false); }}
+          onBlur={() => setFocused(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && text.trim()) {
+              const title = text;
+              const chosen = draft;
+              setText(""); setCustom(null);
+              void onCreate(title, chosen);
+            }
+            if (e.key === "Escape") reset(e.target as HTMLInputElement);
+          }}
+          placeholder={placeholder}
+          className="min-w-0 flex-1 bg-transparent text-[14.5px] font-medium text-lx-ink outline-none placeholder:text-[#9A9A98]"
+        />
+      </div>
+      {expanded && (
+        <div data-options className="mt-1.5 pl-8 animate-in fade-in duration-150">
+          <TaskOptionsBar draft={draft} onChange={setCustom} />
+        </div>
+      )}
     </div>
   );
 }

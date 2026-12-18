@@ -18,6 +18,8 @@ import { useLx, useLxActions, dayOf, PRIORITY_LABEL, PRIORITY_RING, STATUS_LABEL
 import * as D from "@/lib/lx/days";
 import { PageHeader, PillButton, RoundIconButton, IconSegments, EmptyState } from "@/components/lx/ui";
 import { TaskRow, NewTaskRow, useDropTarget } from "@/components/lx/TaskRow";
+import { useCreateFromDraft, type DraftDefaults, type TaskDraft } from "@/components/lx/TaskOptions";
+import { useSettings } from "@/lib/settings";
 import { LxMenu, LxMenuCheck, LxMenuRadio, LxMenuSeparator } from "@/components/lx/menu";
 import { ProjectModal, ConfirmModal } from "@/components/lx/modal";
 import { ProjectMenuItems } from "@/components/lx/Shell";
@@ -192,6 +194,7 @@ function projectGroups(tasks: Task[], projects: Project[], find: (id?: string) =
 function useGroupActions(group: Group, projectId?: string) {
   const lx = useLx();
   const a = useLxActions();
+  const createFromDraft = useCreateFromDraft();
   const k = group.kind;
   const accepts = k.type !== "done" && k.type !== "none";
   const drop = (id: string) => {
@@ -206,21 +209,27 @@ function useGroupActions(group: Group, projectId?: string) {
       case "project": void a.update(task, k.projectId ? { projectId: k.projectId } : { clearProjectId: true }); break;
     }
   };
-  const create = (title: string) => {
+  // What a task added here starts with: the group's day, priority or project.
+  const defaults: DraftDefaults =
+    k.type === "day" ? { day: k.day, projectId }
+    : k.type === "priority" ? { priority: k.priority, projectId }
+    : k.type === "project" ? { projectId: k.projectId ?? undefined }
+    : { projectId };
+  // The options chosen win; a status or board column comes from the group.
+  const create = (title: string, draft: TaskDraft) => {
     switch (k.type) {
-      case "inbox": return a.createTask({ title, projectId });
-      case "day": return a.createTask({ title, day: k.day, projectId });
-      case "status": return a.createTask({ title, projectId, status: k.status });
-      case "column": return a.createTask({ title, projectId, status: k.status, columnId: k.columnId });
-      case "priority": return a.createTask({ title, projectId, priority: k.priority });
-      case "project": return a.createTask({ title, projectId: k.projectId });
+      case "status": return createFromDraft(title, draft, { status: k.status });
+      case "column": return createFromDraft(title, draft, { status: k.status, columnId: k.columnId });
+      default: return createFromDraft(title, draft);
     }
   };
-  return { accepts, drop, create };
+  const addOnTop = useSettings().settings.general.newTaskPosition === "top";
+  return { accepts, drop, create, defaults, addOnTop };
 }
 
 function GroupSection({ group, projectId, folded, onFold }: { group: Group; projectId?: string; folded: boolean; onFold: () => void }) {
-  const { accepts, drop, create } = useGroupActions(group, projectId);
+  const { accepts, drop, create, defaults, addOnTop } = useGroupActions(group, projectId);
+  const addRow = !folded && accepts && <NewTaskRow placeholder="Add task" defaults={defaults} onCreate={create} />;
   const target = useDropTarget(drop, accepts);
   const showsDate = group.kind.type !== "day" && group.kind.type !== "inbox";
   return (
@@ -233,17 +242,19 @@ function GroupSection({ group, projectId, folded, onFold }: { group: Group; proj
         </span>
       </button>
       <div className="min-w-0 flex-1 space-y-px">
+        {addOnTop && addRow}
         {!folded && group.tasks.map((task) => (
           <TaskRow key={task._id} task={task} showsDate={showsDate} showsProject={group.kind.type !== "project" && !projectId} />
         ))}
-        {!folded && accepts && <NewTaskRow placeholder="Add task" onCreate={create} />}
+        {!addOnTop && addRow}
       </div>
     </div>
   );
 }
 
 function GroupColumn({ group, projectId }: { group: Group; projectId?: string }) {
-  const { accepts, drop, create } = useGroupActions(group, projectId);
+  const { accepts, drop, create, defaults, addOnTop } = useGroupActions(group, projectId);
+  const addRow = accepts && <NewTaskRow placeholder="Add task" defaults={defaults} onCreate={create} />;
   const target = useDropTarget(drop, accepts);
   const showsDate = group.kind.type !== "day" && group.kind.type !== "inbox";
   return (
@@ -254,8 +265,9 @@ function GroupColumn({ group, projectId }: { group: Group; projectId?: string })
         <span className="text-[12.5px] font-medium text-lx-muted">{group.tasks.length}</span>
       </div>
       <div className="lx-noscroll min-h-0 flex-1 space-y-2 overflow-y-auto pb-5">
+        {addOnTop && addRow}
         {group.tasks.map((task) => <TaskRow key={task._id} task={task} showsDate={showsDate} showsProject={!projectId} variant="card" />)}
-        {accepts && <NewTaskRow placeholder="Add task" onCreate={create} />}
+        {!addOnTop && addRow}
       </div>
     </div>
   );

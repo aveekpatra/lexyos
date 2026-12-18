@@ -11,6 +11,7 @@ import { useNav, type RailMode } from "@/lib/lx/nav";
 import * as D from "@/lib/lx/days";
 import { SectionLabel } from "@/components/lx/ui";
 import { TaskRow, NewTaskRow, DropZone } from "@/components/lx/TaskRow";
+import { useCreateFromDraft } from "@/components/lx/TaskOptions";
 import { LxMenu, LxMenuRadio } from "@/components/lx/menu";
 
 const MODES: RailMode[] = ["Inbox", "Overdue", "Upcoming"];
@@ -40,11 +41,12 @@ export function SideRail() {
 function InboxRail() {
   const lx = useLx();
   const a = useLxActions();
+  const createFromDraft = useCreateFromDraft();
   const t = D.today();
   const todayItems = (lx.calendarItems([t]).get(t) ?? []).filter((i) => !i.isOverdue);
   return (
     <div className="space-y-px">
-      <NewTaskRow placeholder="New task" onCreate={(title) => a.createTask({ title })} />
+      <NewTaskRow placeholder="New task" onCreate={(title, draft) => createFromDraft(title, draft)} />
       {lx.overdue.length > 0 && (
         <>
           <SectionLabel tint="var(--color-lx-due)">Overdue</SectionLabel>
