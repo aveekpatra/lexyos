@@ -5,22 +5,19 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useVoiceChat } from "@/lib/ai/useVoiceChat";
 import { motion, AnimatePresence } from "motion/react";
-import type { IconType } from "react-icons";
 import {
-  IoAlertCircle,
   IoArrowUp,
-  IoCalendar,
+  IoCheckmark,
   IoClose,
-  IoContract,
+  IoCopyOutline,
   IoCreateOutline,
-  IoExpand,
+  IoEllipsisHorizontal,
   IoFlash,
-  IoHelpCircle,
   IoMic,
-  IoRemove,
   IoSparkles,
-  IoTime,
+  IoWarning,
 } from "react-icons/io5";
+import { PillButton, RoundIconButton } from "@/components/lx/ui";
 
 type ChatMsg = {
   id: string;
@@ -35,11 +32,10 @@ let _persistedMessages: ChatMsg[] = [];
 let _msgCounter = 0;
 let _hydrated = false;
 
-const SUGGESTION_CHIPS: { label: string; Icon: IconType }[] = [
-  { label: "What can you do?", Icon: IoHelpCircle },
-  { label: "Timebox my day", Icon: IoTime },
-  { label: "Show today's tasks", Icon: IoCalendar },
-  { label: "What's overdue?", Icon: IoAlertCircle },
+const SUGGESTIONS = [
+  "What's on today?",
+  "Find me an hour for deep work tomorrow",
+  "Move everything overdue to Friday",
 ];
 
 const FloatingPill = memo(function FloatingPill({
@@ -57,8 +53,7 @@ const FloatingPill = memo(function FloatingPill({
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMsg[]>(_persistedMessages);
   const [isLoading, setIsLoading] = useState(false);
-  const [isMaximized, setIsMaximized] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -198,167 +193,102 @@ const FloatingPill = memo(function FloatingPill({
 
   const hasMessages = messages.length > 0;
 
-  // Linear-exact ghost icon buttons: 28px (header) / 24px (footer) circles
-  const headerBtn =
-    "flex size-7 shrink-0 items-center justify-center rounded-full text-[#62646a] transition-colors hover:bg-black/[0.05] hover:text-[#17181b] dark:text-white/55 dark:hover:bg-white/[0.08] dark:hover:text-white";
-  const footerBtn =
-    "relative flex size-6 shrink-0 items-center justify-center rounded-full text-[#62646a] transition-colors hover:bg-black/[0.06] hover:text-[#17181b] dark:text-white/55 dark:hover:bg-white/[0.08] dark:hover:text-white";
-
   return (
     <>
-      {/* The top bar's Agent button opens it; there is no floating trigger. */}
-      {/* ===== EXPANDED: chat panel (Linear agents-panel spec) ===== */}
+      {/* The Mac's agent sidebar: docked where the side panel sits, flat and opaque. */}
       <AnimatePresence>
         {open && (
           <motion.div
             ref={containerRef}
-            initial={{ opacity: 0, y: 16, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.98 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
-            // Docked where the side panel sits, flat like it (the Mac shows the agent in the side panel).
-            className="fixed bottom-3 right-3 top-[52px] z-50 flex flex-col overflow-hidden rounded-[18px] bg-[#fefcfb] font-[family-name:var(--font-inter)]"
-            style={{ width: isMaximized ? "min(720px, calc(100vw - 280px))" : 320 }}
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 12 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="lx fixed bottom-3 right-3 top-[52px] z-50 flex w-[320px] flex-col overflow-hidden rounded-[18px] bg-lx-canvas"
           >
-            {/* ── Header — compact, pl 10 / pr 6 ── */}
-            <div className="flex h-[38px] shrink-0 items-center gap-0.5 pl-[10px] pr-[6px]">
-              {isLoading && (
-                <IoSparkles size={14} className="shrink-0 animate-pulse text-brand" />
-              )}
-              <span className="flex-1 text-[13px] font-medium text-[#17181b] dark:text-white">
-                Agent
-              </span>
+            {/* Header: identity on the left, New chat and close on the right */}
+            <div className="flex shrink-0 items-center gap-2 pb-2 pl-[22px] pr-[14px] pt-[18px]">
+              <span className="text-[22px] font-bold leading-7 text-lx-ink">Agent</span>
+              <IoSparkles size={13} className={`shrink-0 text-lx-accent ${isLoading ? "animate-pulse" : ""}`} />
+              <div className="flex-1" />
               {hasMessages && (
-                <button type="button" onClick={newChat} title="New chat" aria-label="New chat" className={headerBtn}>
-                  <IoCreateOutline size={15} />
-                </button>
+                <PillButton icon={<IoCreateOutline />} onClick={newChat}>New chat</PillButton>
               )}
-              <button type="button" onClick={() => onOpenChange(false)} title="Minimize" className={headerBtn}>
-                <IoRemove size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsMaximized((v) => !v)}
-                title={isMaximized ? "Collapse" : "Expand"}
-                className={headerBtn}
-              >
-                {isMaximized ? <IoContract size={14} /> : <IoExpand size={14} />}
-              </button>
-              <button type="button" onClick={() => onOpenChange(false)} title="Close" className={headerBtn}>
-                <IoClose size={17} />
-              </button>
+              <RoundIconButton label="Close" onClick={() => onOpenChange(false)}>
+                <IoClose />
+              </RoundIconButton>
             </div>
 
-            {/* ── Content card — inset 5px, rounded top 8px, grey→white gradient ── */}
-            <div className="mx-[5px] flex-1 overflow-y-auto rounded-t-[8px] bg-gradient-to-b from-[#f2f2f4] to-white dark:from-white/[0.06] dark:to-transparent">
-              {hasMessages ? (
-                <div className="flex flex-col gap-1 px-4 py-3">
-                  {messages.map((m) => (
-                    <div key={m.id} className={`flex items-start gap-2.5 ${m.role === "user" ? "justify-end" : ""}`}>
-                      {m.role === "assistant" && (
-                        <div className="flex h-[21px] items-center">
-                          <IoSparkles size={13} className="shrink-0 text-brand" />
-                        </div>
-                      )}
-                      <div className={`rounded-xl text-[13px] leading-[21px] ${
-                        m.role === "user"
-                          ? "max-w-[80%] rounded-br-md bg-black/[0.05] px-3 py-1.5 text-text-strong dark:bg-white/[0.08]"
-                          : "flex-1 text-text-strong"
-                      }`}>
-                        {m.reasoning && (
-                          <details className="mb-2 rounded-lg bg-black/[0.03] px-3 py-2 text-xs text-text-muted dark:bg-white/[0.05]">
-                            <summary className="cursor-pointer select-none font-medium text-text-secondary">Thinking</summary>
-                            <p className="mt-1.5 whitespace-pre-wrap leading-relaxed">{m.reasoning}</p>
-                          </details>
-                        )}
-                        {m.toolCalls && m.toolCalls.length > 0 && (
-                          <div className="mb-2 flex flex-col gap-1">
-                            {m.toolCalls.map((tc, i) => (
-                              <div key={i} className="rounded-lg border-[0.5px] border-black/[0.08] bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-white/[0.04]">
-                                <div className="flex items-center gap-2 text-brand">
-                                  <IoFlash size={12} />
-                                  <span className="font-medium">{tc.toolName.replace(/_/g, " ")}</span>
-                                  <span className={`ml-auto ${tc.error ? "text-red-400" : "text-emerald-500"}`}>
-                                    {tc.error ? "failed" : "done"}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        <MiniMarkdown text={m.text} />
-                      </div>
+            {/* Messages */}
+            <div className="lx-scroll min-h-0 flex-1 overflow-y-auto px-[18px] py-3">
+              <div className="flex flex-col gap-5">
+                {!hasMessages && (
+                  <div className="flex flex-col gap-3">
+                    <p className="pt-10 text-[22px] font-medium leading-7 text-lx-ink">What should we do?</p>
+                    <p className="text-[13px] text-lx-muted">Plan your day, move things around, or ask what is coming up.</p>
+                    <div className="flex flex-col gap-1.5 pt-1.5">
+                      {SUGGESTIONS.map((label) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => handleChipClick(label)}
+                          className="w-full rounded-[10px] bg-black/[0.04] px-3 py-2 text-left text-[13px] text-lx-ink outline-none transition-colors hover:bg-black/[0.07]"
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
-                  ))}
-                  {isLoading && <LoadingDots />}
-                  <div ref={messagesEndRef} />
-                </div>
-              ) : (
-                /* Empty state — Linear: bottom-anchored, body pad 24/16/32 */
-                <div className="flex h-full flex-col items-center justify-end px-4 pb-8 pt-6">
-                  <IoSparkles size={17} className="mb-2 text-[#62646a] dark:text-white/50" />
-                  <p className="mb-1 text-[13px] font-semibold text-[#17181b] dark:text-white">How can I help?</p>
-                  <p className="mb-5 text-center text-[13px] text-[#62646a] dark:text-white/60">
-                    Ask anything or tell Lexyos what you need
-                  </p>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {SUGGESTION_CHIPS.map(({ label, Icon }) => (
-                      <button
-                        key={label}
-                        type="button"
-                        onClick={() => handleChipClick(label)}
-                        className="inline-flex h-[29px] items-center gap-1.5 rounded-full border-[0.5px] border-black/[0.088] bg-white px-[10px] py-[6px] text-[13px] font-medium text-[#17181b] shadow-[0_3px_6px_-2px_rgba(0,0,0,0.02),0_1px_1px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#fafafb] dark:border-white/10 dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/[0.1]"
-                      >
-                        <Icon size={14} className="shrink-0 text-[#62646a] dark:text-white/55" />
-                        {label}
-                      </button>
-                    ))}
                   </div>
-                </div>
-              )}
+                )}
+                {messages.map((m) => <MessageRow key={m.id} message={m} />)}
+                {isLoading && (
+                  <div className="flex items-center gap-2 text-[12px] text-lx-muted">
+                    <LoadingDots />
+                    Working
+                  </div>
+                )}
+                <div ref={messagesEndRef} className="h-px" />
+              </div>
             </div>
 
-            {/* ── Input — inset 5px wrapper (p-1), 7px-radius white box (Linear) ── */}
-            <div className="mx-[5px] mb-1 shrink-0 rounded-[8px] p-1">
-              <div className="rounded-[7px] border-[0.5px] border-[#e5e5e8] bg-white px-1 py-1.5 shadow-[0_3px_6px_-2px_rgba(0,0,0,0.02),0_1px_1px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-white/[0.05]">
-                <input
+            {/* Composer: flat card with a black send circle */}
+            <div className="shrink-0 px-3 pb-3.5">
+              <div className="flex items-end gap-1.5 rounded-[20px] bg-lx-card py-2 pl-4 pr-2">
+                <textarea
                   ref={inputRef}
+                  rows={1}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" && input.trim()) { e.preventDefault(); handleSubmit(); } }}
-                  placeholder="Ask anything or add a task"
-                  className="w-full bg-transparent px-2 py-1 text-[13px] text-[#17181b] outline-none placeholder:text-[#8a8c92] dark:text-white dark:placeholder:text-white/40"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      handleSubmit();
+                    }
+                  }}
+                  placeholder="Ask the agent"
+                  className="lx-noscroll max-h-[132px] min-h-[30px] flex-1 resize-none bg-transparent py-[5px] text-[14px] leading-5 text-lx-ink outline-none [field-sizing:content] placeholder:text-lx-muted"
                 />
-                <div className="mt-2 flex items-center justify-between px-1">
-                  <div className="flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      onClick={toggleVoice}
-                      title="Voice input"
-                      className={listening ? footerBtn + " bg-brand/12 !text-brand" : footerBtn}
-                    >
-                      {listening && (
-                        <motion.div
-                          className="absolute inset-0 rounded-full border border-brand/40"
-                          animate={{ scale: [1, 1.5], opacity: [0.5, 0] }}
-                          transition={{ duration: 1.2, repeat: Infinity, ease: "easeOut" }}
-                        />
-                      )}
-                      <IoMic size={15} />
-                    </button>
-                  </div>
-
-                  {/* Circular send — brand blue disc with up-arrow */}
-                  <button
-                    type="button"
-                    onClick={handleSubmit}
-                    disabled={!input.trim() || isLoading}
-                    title="Send"
-                    className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors hover:bg-brand-strong disabled:opacity-40"
-                  >
-                    <IoArrowUp size={13} />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={toggleVoice}
+                  title={listening ? "Stop voice input" : "Voice input"}
+                  aria-label="Voice input"
+                  className={`flex size-[30px] shrink-0 items-center justify-center rounded-full outline-none transition-colors ${
+                    listening ? "bg-lx-accent/15 text-lx-accent" : "text-lx-muted hover:bg-lx-pill hover:text-lx-secondary"
+                  }`}
+                >
+                  <IoMic size={15} className={listening ? "animate-pulse" : ""} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={!input.trim() || isLoading}
+                  title="Send"
+                  aria-label="Send"
+                  className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-lx-ink text-white outline-none transition-transform active:scale-95 disabled:opacity-35"
+                >
+                  {isLoading ? <IoEllipsisHorizontal size={14} /> : <IoArrowUp size={14} />}
+                </button>
               </div>
             </div>
           </motion.div>
@@ -370,23 +300,79 @@ const FloatingPill = memo(function FloatingPill({
 
 export default FloatingPill;
 
+/** One message: who, the tool steps it took, and the text. */
+function MessageRow({ message: m }: { message: ChatMsg }) {
+  const [copied, setCopied] = useState(false);
+  const isUser = m.role === "user";
+  const copy = () => {
+    navigator.clipboard.writeText(m.text).then(() => setCopied(true), () => {});
+  };
+  return (
+    <div className="group flex flex-col gap-[7px]" onMouseLeave={() => setCopied(false)}>
+      <div className="flex items-center gap-1.5">
+        <span className="text-[11px] font-medium text-lx-muted">{isUser ? "You" : "Agent"}</span>
+        {!isUser && m.text && (
+          <button
+            type="button"
+            onClick={copy}
+            title="Copy"
+            aria-label="Copy"
+            className={`flex h-3.5 w-[18px] items-center justify-center text-lx-muted outline-none transition-opacity hover:text-lx-secondary ${
+              copied ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+            }`}
+          >
+            {copied ? <IoCheckmark size={11} /> : <IoCopyOutline size={10} />}
+          </button>
+        )}
+      </div>
+      {m.reasoning && (
+        <details className="rounded-[10px] bg-black/[0.04] px-3 py-2 text-[12px] text-lx-muted">
+          <summary className="cursor-pointer select-none font-medium text-lx-secondary">Thinking</summary>
+          <p className="mt-1.5 whitespace-pre-wrap leading-relaxed">{m.reasoning}</p>
+        </details>
+      )}
+      {m.toolCalls && m.toolCalls.length > 0 && (
+        <div className="flex flex-wrap gap-[5px]">
+          {m.toolCalls.map((tc, i) => (
+            <span
+              key={i}
+              className={`inline-flex items-center gap-1 rounded-full bg-black/[0.05] px-2 py-[3px] text-[11px] font-medium ${
+                tc.error ? "text-[#E7A42B]" : "text-[#2F6FDB]"
+              }`}
+            >
+              {tc.error ? <IoWarning size={9} /> : <IoFlash size={9} />}
+              {toolLabel(tc.toolName)}
+            </span>
+          ))}
+        </div>
+      )}
+      {m.text && (
+        <div className={`select-text text-[14px] leading-[22px] ${isUser ? "text-lx-ink/[0.86]" : "text-lx-ink/95"}`}>
+          <MiniMarkdown text={m.text} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "create_task" reads as "Create task". */
+function toolLabel(name: string) {
+  const words = name.replace(/_/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function LoadingDots() {
   return (
-    <div className="flex items-start gap-2.5">
-      <div className="flex h-[21px] items-center">
-        <IoSparkles size={13} className="shrink-0 text-brand" />
-      </div>
-      <div className="flex h-[21px] items-center gap-1">
-        {[0, 1, 2].map((i) => (
-          <motion.div
-            key={i}
-            className="size-1.5 rounded-full bg-brand"
-            animate={{ opacity: [0.3, 1, 0.3] }}
-            transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }}
-          />
-        ))}
-      </div>
-    </div>
+    <span className="flex items-center gap-[3px]">
+      {[0, 1, 2].map((i) => (
+        <motion.span
+          key={i}
+          className="size-[5px] rounded-full bg-lx-muted"
+          animate={{ opacity: [0.3, 1, 0.3] }}
+          transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -403,7 +389,7 @@ function MiniMarkdown({ text }: { text: string }) {
         return (
           <span key={li}>
             {li > 0 && <br />}
-            {isBullet && <span className="mr-1 text-text-faint">•</span>}
+            {isBullet && <span className="mr-1.5 text-lx-muted">•</span>}
             {rendered}
           </span>
         );
@@ -425,7 +411,7 @@ function renderInline(text: string) {
     } else if (match[3]) {
       parts.push(<em key={key++}>{match[3]}</em>);
     } else if (match[4]) {
-      parts.push(<code key={key++} className="rounded bg-black/[0.06] px-1 py-0.5 text-xs dark:bg-white/[0.1]">{match[4]}</code>);
+      parts.push(<code key={key++} className="rounded-[5px] bg-black/[0.05] px-1 py-px text-[12.5px]">{match[4]}</code>);
     }
     lastIndex = match.index + match[0].length;
   }
