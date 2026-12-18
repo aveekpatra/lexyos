@@ -44,7 +44,9 @@ export function LxShell({ children, agent }: { children: ReactNode; agent?: Reac
   const lx = useLx();
   const pathname = usePathname();
   const onSettings = pathname.startsWith("/settings");
-  const panelVisible = !onSettings && (nav.openTaskId != null || nav.railOpen);
+  // The side panel shows the open task, else the agent, else the rail (as on the Mac).
+  const agentShowing = !onSettings && nav.agentOpen && nav.openTaskId == null;
+  const panelVisible = !onSettings && (nav.openTaskId != null || nav.agentOpen || nav.railOpen);
 
   // Escape closes the open task (the composer and search handle their own).
   useEffect(() => {
@@ -65,7 +67,7 @@ export function LxShell({ children, agent }: { children: ReactNode; agent?: Reac
           <main className="relative min-w-0 flex-1 overflow-hidden rounded-[18px] bg-lx-canvas">{children}</main>
           {panelVisible && (
             <aside className="relative w-[320px] shrink-0 overflow-hidden rounded-[18px] bg-lx-canvas">
-              {nav.openTaskId && lx ? <TaskPanel taskId={nav.openTaskId} /> : <SideRail />}
+              {nav.openTaskId && lx ? <TaskPanel taskId={nav.openTaskId} /> : agentShowing ? null : <SideRail />}
             </aside>
           )}
         </div>

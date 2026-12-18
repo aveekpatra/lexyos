@@ -200,10 +200,10 @@ const FloatingPill = memo(function FloatingPill({
         {open && (
           <motion.div
             ref={containerRef}
-            initial={{ opacity: 0, x: 12 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 12 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15, ease: "easeOut" }}
             className="lx fixed bottom-3 right-3 top-[52px] z-50 flex w-[320px] flex-col overflow-hidden rounded-[18px] bg-lx-canvas"
           >
             {/* Header: identity on the left, New chat and close on the right */}

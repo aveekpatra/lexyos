@@ -62,7 +62,8 @@ export function LxNavProvider({ children, onSettings }: { children: ReactNode; o
     setRailMode,
     sidePanelVisible: !settingsSection && (openTaskId != null || railOpen),
     toggleSidePanel: () => {
-      if (openTaskId != null) setOpenTaskId(null);
+      // Closes whatever the panel shows (task or agent), else toggles the rail.
+      if (openTaskId != null || agentOpen) { setOpenTaskId(null); setAgentOpenRaw(false); }
       else setRailOpen((v) => !v);
     },
     sidebarHidden,

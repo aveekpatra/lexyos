@@ -7,6 +7,7 @@ import { SettingsSyncer } from "@/components/settings/SettingsSyncer";
 import { FocusTimer } from "@/components/focus/FocusTimer";
 import { useSettings } from "@/lib/settings";
 import FloatingPill from "@/components/command-bar/FloatingPill";
+import { usePathname } from "next/navigation";
 import { ConnectGoogleDialog, useGoogleConnection } from "@/components/google/ConnectGoogleDialog";
 import { LxDataProvider } from "@/lib/lx/data";
 import { LxNavProvider, useNav } from "@/lib/lx/nav";
@@ -57,7 +58,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   );
 }
 
+/** The agent sits in the side panel slot; an open task takes the slot over, as on the Mac. */
 function Agent() {
   const nav = useNav();
-  return <FloatingPill open={nav.agentOpen} onOpenChange={nav.setAgentOpen} />;
+  const onSettings = usePathname().startsWith("/settings");
+  return <FloatingPill open={nav.agentOpen && nav.openTaskId == null && !onSettings} onOpenChange={nav.setAgentOpen} />;
 }
