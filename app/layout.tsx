@@ -40,7 +40,7 @@ export default function RootLayout({
         <script
           // Set theme before paint to avoid flash
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('unifocus-theme');if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}else{document.documentElement.style.colorScheme='light';}}catch(e){}})();`,
+            __html: `document.documentElement.style.colorScheme='light';`,
           }}
         />
       </head>

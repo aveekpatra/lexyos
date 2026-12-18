@@ -274,15 +274,15 @@ function DayHeader({ days, items }: { days: string[]; items: Map<string, Calenda
         return (
           <button key={d} type="button" title={days.length > 1 ? "Open this day" : undefined}
             onClick={() => { if (days.length > 1) { nav.setCalendarDay(d); nav.setCalendarMode("Day"); } }}
-            className="mx-0.5 flex h-[34px] min-w-0 flex-1 items-baseline gap-1.5 rounded-lg px-2.5 pt-[7px] outline-none hover:bg-lx-card">
-            <span className="truncate text-[16px] font-semibold" style={{ color: d === t ? "var(--color-lx-accent)" : "var(--color-lx-ink)" }}>
+            className={cn("mx-0.5 flex h-[34px] min-w-0 flex-1 items-baseline rounded-lg pt-[7px] outline-none hover:bg-lx-card", days.length >= 7 ? "gap-1 px-2" : "gap-1.5 px-2.5")}>
+            <span className="shrink-0 text-[16px] font-semibold" style={{ color: d === t ? "var(--color-lx-accent)" : "var(--color-lx-ink)" }}>
               {d === t ? "Today" : D.weekdayShort(d)}
             </span>
-            <span className="truncate text-[13px] tabular-nums text-lx-muted">
+            <span className="min-w-0 truncate text-[13px] tabular-nums text-lx-muted">
               {turns ? new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(D.dateOf(d)) : n}
             </span>
             <span className="flex-1" />
-            <span className="self-center"><DayProgressRing done={real.filter((i) => i.task.status === "done").length} total={real.length} size={14} /></span>
+            {days.length < 7 && <span className="self-center"><DayProgressRing done={real.filter((i) => i.task.status === "done").length} total={real.length} size={14} /></span>}
           </button>
         );
       })}
@@ -297,7 +297,7 @@ function AllDayRow({ days, items }: { days: string[]; items: Map<string, Calenda
   const rows = Math.max(1, ...untimed.map((u) => u.length));
   return (
     <div className="flex">
-      <div className="w-[46px] shrink-0 pr-2.5 pt-2.5 text-right text-[11px] font-medium text-lx-muted" style={{ width: GUTTER - 10, marginRight: 10 }}>all-day</div>
+      <div className="shrink-0 whitespace-nowrap pt-2.5 text-right text-[11px] font-medium text-lx-muted" style={{ width: GUTTER - 10, marginRight: 10 }}>all-day</div>
       <div className="lx-noscroll flex min-w-0 flex-1 overflow-y-auto" style={{ maxHeight: Math.min(rows * 30 + 8, 128) }}>
         {days.map((d, i) => (
           <AllDayColumn key={d} day={d} items={untimed[i]} divider={i > 0} onDrop={(id) => {
@@ -360,7 +360,7 @@ function GridBlock({ item, width }: { item: CalendarItem; width: number }) {
           ? <span className="pt-px"><TaskMarker state="repeat" color={ringOf(task)} size={15} /></span>
           : <CompletionCircle task={task} size={15} />)}
         <div className="min-w-0 flex-1">
-          <div className={cn("text-[13px] font-semibold leading-snug", drawn > 80 ? "line-clamp-3" : drawn > 58 ? "line-clamp-2" : "line-clamp-1",
+          <div className={cn("text-[13px] font-semibold leading-[1.25]", drawn > 95 ? "line-clamp-3" : drawn > 70 ? "line-clamp-2" : "line-clamp-1",
             done ? "text-lx-muted line-through" : "text-lx-ink")}>{task.title}</div>
           <div className={cn("mt-0.5 truncate text-[12.5px] tabular-nums", late ? "text-lx-due" : "text-lx-muted")}>{D.formatTime(D.clock(item.start ?? 0))}</div>
         </div>

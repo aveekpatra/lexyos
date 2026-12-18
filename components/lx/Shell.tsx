@@ -103,7 +103,7 @@ function TopBar({ panelVisible }: { panelVisible: boolean }) {
   const nav = useNav();
   const router = useRouter();
   return (
-    <div className="relative flex h-[52px] shrink-0 items-center gap-2 px-3">
+    <div className="relative z-[60] flex h-[52px] shrink-0 items-center gap-2 px-3">
       <ChromeButton label={nav.sidebarHidden ? "Show sidebar" : "Hide sidebar"} onClick={nav.toggleSidebar}><TbLayoutSidebar /></ChromeButton>
       <ChromeButton label="Back" onClick={() => router.back()}><IoChevronBack /></ChromeButton>
       <ChromeButton label="Forward" onClick={() => router.forward()}><IoChevronForward /></ChromeButton>
@@ -111,7 +111,7 @@ function TopBar({ panelVisible }: { panelVisible: boolean }) {
       <ChromeButton label="New task" active={nav.composerOpen} onClick={() => nav.setComposerOpen(!nav.composerOpen)}><IoCreateOutline /></ChromeButton>
       <ChromeButton label="Agent" active={nav.agentOpen} onClick={nav.toggleAgent}><IoSparkles /></ChromeButton>
       <ChromeButton label="Side panel" active={panelVisible} onClick={nav.toggleSidePanel}><TbLayoutSidebarRight /></ChromeButton>
-      <div className="absolute left-1/2 top-1/2 w-[420px] -translate-x-1/2 -translate-y-1/2"><SearchField /></div>
+      <div className="absolute left-1/2 top-1/2 z-[60] w-[420px] -translate-x-1/2 -translate-y-1/2"><SearchField /></div>
     </div>
   );
 }

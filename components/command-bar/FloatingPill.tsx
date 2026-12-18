@@ -206,27 +206,7 @@ const FloatingPill = memo(function FloatingPill({
 
   return (
     <>
-      {/* ===== COLLAPSED: floating trigger ===== */}
-      <AnimatePresence>
-        {!open && (
-          <motion.button
-            type="button"
-            onClick={() => onOpenChange(true)}
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.8, opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="fixed bottom-5 right-5 z-50 flex size-12 items-center justify-center rounded-full border-[0.5px] border-black/[0.08] bg-white shadow-[0_6px_18px_rgba(0,0,0,0.06),0_3px_9px_rgba(0,0,0,0.06),0_1px_1px_rgba(0,0,0,0.06)] transition-transform duration-200 hover:scale-105 dark:border-white/10 dark:bg-[#1c1c1f]"
-            title="Open Agent"
-          >
-            <IoSparkles size={20} className="text-text-strong" />
-            {hasMessages && (
-              <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-brand dark:border-[#1c1c1f]" />
-            )}
-          </motion.button>
-        )}
-      </AnimatePresence>
-
+      {/* The top bar's Agent button opens it; there is no floating trigger. */}
       {/* ===== EXPANDED: chat panel (Linear agents-panel spec) ===== */}
       <AnimatePresence>
         {open && (
@@ -236,8 +216,9 @@ const FloatingPill = memo(function FloatingPill({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
-            className="fixed bottom-5 right-5 z-50 flex w-[400px] flex-col overflow-hidden rounded-t-[12px] rounded-b-[16px] border-[0.5px] border-[#e0e0e3] bg-white font-[family-name:var(--font-inter)] shadow-[0_6px_18px_rgba(0,0,0,0.02),0_3px_9px_rgba(0,0,0,0.04),0_1px_1px_rgba(0,0,0,0.04)] transition-[height] duration-300 ease-in-out dark:border-white/10 dark:bg-[#191a1d]"
-            style={{ height: isMaximized ? "calc(100vh - 40px)" : "600px", maxHeight: "calc(100vh - 40px)" }}
+            // Docked where the side panel sits, flat like it (the Mac shows the agent in the side panel).
+            className="fixed bottom-3 right-3 top-[52px] z-50 flex flex-col overflow-hidden rounded-[18px] bg-[#fefcfb] font-[family-name:var(--font-inter)]"
+            style={{ width: isMaximized ? "min(720px, calc(100vw - 280px))" : 320 }}
           >
             {/* ── Header — compact, pl 10 / pr 6 ── */}
             <div className="flex h-[38px] shrink-0 items-center gap-0.5 pl-[10px] pr-[6px]">

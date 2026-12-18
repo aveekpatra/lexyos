@@ -37,11 +37,12 @@ const themeStore = {
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = useSyncExternalStore(themeStore.subscribe, themeStore.get, themeStore.getServer);
 
-  // Apply class to <html>
+  // The Lexyos design has one scheme: light pages on black chrome (the same
+  // as the Mac app), so the old dark theme is no longer applied.
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle("dark", theme === "dark");
-    root.style.colorScheme = theme;
+    root.classList.remove("dark");
+    root.style.colorScheme = "light";
   }, [theme]);
 
   const setTheme = useCallback((t: Theme) => themeStore.set(t), []);
