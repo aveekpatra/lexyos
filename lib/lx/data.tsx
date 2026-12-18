@@ -191,9 +191,10 @@ export function LxDataProvider({ children }: { children: ReactNode }) {
       const out: Task[] = [];
       for (const task of byId.values()) {
         if (num != null && !Number.isNaN(num) ? task.number === num : task.title.toLowerCase().includes(query)) out.push(task);
-        if (out.length >= 40) break;
       }
-      return out;
+      // Your own tasks before calendar events, then the nearest date first.
+      const distance = (x: Task) => { const d = dayOf(x); return d ? Math.abs(D.daysBetween(t, d)) : 0; };
+      return out.sort((a, b) => Number(isEvent(a)) - Number(isEvent(b)) || distance(a) - distance(b)).slice(0, 40);
     };
 
     return {
