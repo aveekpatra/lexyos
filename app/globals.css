@@ -533,6 +533,11 @@
 }
 
 .lx {
+  /* The parts reused from the old web UI take the orange accent too. */
+  --brand: var(--color-lx-accent);
+  --brand-strong: var(--color-lx-accent-press);
+  --brand-bg: #fff1ee;
+  --brand-border: #ffc9bf;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   color: var(--color-lx-ink);

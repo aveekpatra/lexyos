@@ -35,8 +35,8 @@ const ROW_IDLE = "text-text-secondary hover:bg-black/[0.05] hover:text-text-stro
 const ROW_ACTIVE = "bg-black/[0.07] text-text-strong dark:bg-white/[0.1]";
 const BOOK_KEY = "lexyos:notes:notebook";
 
-type Notebook = Doc<"notebooks"> & { noteCount?: number };
-type NoteSummary = { _id: Id<"notes">; notebookId: Id<"notebooks">; title: string; snippet: string; updatedAt: number };
+export type Notebook = Doc<"notebooks"> & { noteCount?: number };
+export type NoteSummary = { _id: Id<"notes">; notebookId: Id<"notebooks">; title: string; snippet: string; updatedAt: number };
 
 export default function NotesView({ noteId }: { noteId: Id<"notes"> | null }) {
   const router = useRouter();
@@ -246,7 +246,7 @@ function NoteRow({ note, active, bookName }: { note: NoteSummary; active: boolea
 
 /* ─── The page ─── */
 
-function NotePage({ note, notebooks }: { note: Doc<"notes">; notebooks: Notebook[] }) {
+export function NotePage({ note, notebooks }: { note: Doc<"notes">; notebooks: Notebook[] }) {
   const router = useRouter();
   const update = useMutation(api.notes.update);
   const remove = useMutation(api.notes.remove);

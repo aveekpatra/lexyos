@@ -354,7 +354,7 @@ function GridBlock({ item, width }: { item: CalendarItem; width: number }) {
         onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, task._id); e.dataTransfer.effectAllowed = "move"; }}
         onClick={() => nav.openTask(task._id)}
         className={cn("flex h-full cursor-default items-start gap-2 overflow-hidden rounded-xl transition-colors",
-          done || item.isRepeat ? "bg-lx-card" : "bg-lx-pill hover:bg-[#ECEAE8]", item.isRepeat && "opacity-80", roomy ? "pl-[9px] pr-1.5 pt-2" : "px-2 pt-1.5")}
+          done || item.isRepeat ? "bg-lx-card" : "bg-lx-pill hover:bg-[#ECEAE8]", item.isRepeat && "opacity-80", roomy ? "pl-[9px] pr-1.5 pt-1.5" : "px-2 pt-1.5")}
       >
         {roomy && (item.isRepeat
           ? <span className="pt-px"><TaskMarker state="repeat" color={ringOf(task)} size={15} /></span>
@@ -362,7 +362,7 @@ function GridBlock({ item, width }: { item: CalendarItem; width: number }) {
         <div className="min-w-0 flex-1">
           <div className={cn("text-[13px] font-semibold leading-[1.25]", drawn > 95 ? "line-clamp-3" : drawn > 70 ? "line-clamp-2" : "line-clamp-1",
             done ? "text-lx-muted line-through" : "text-lx-ink")}>{task.title}</div>
-          <div className={cn("mt-0.5 truncate text-[12.5px] tabular-nums", late ? "text-lx-due" : "text-lx-muted")}>{D.formatTime(D.clock(item.start ?? 0))}</div>
+          <div className={cn("truncate text-[12.5px] leading-4 tabular-nums", late ? "text-lx-due" : "text-lx-muted")}>{D.formatTime(D.clock(item.start ?? 0))}</div>
         </div>
       </div>
     </LxBlockMenu>

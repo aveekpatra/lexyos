@@ -1,11 +1,9 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import type { Id } from "@/convex/_generated/dataModel";
-import NotesView from "@/components/notes/NotesView";
+import { NotesPage } from "@/components/lx/pages/NotesPage";
 
-export default function NotesPage() {
+export default function Page() {
   const params = useParams<{ id?: string[] }>();
-  const id = params.id?.[0] ?? null;
-  return <NotesView noteId={id as Id<"notes"> | null} />;
+  return <NotesPage noteId={params.id?.[0] ?? null} />;
 }

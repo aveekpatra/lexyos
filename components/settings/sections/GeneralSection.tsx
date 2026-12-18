@@ -5,42 +5,20 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Section, Row, Toggle, Select, NumberField } from "../primitives";
 import { Segmented } from "@/components/ui/segmented";
-import { useTheme } from "@/components/ThemeProvider";
 import { useSettings } from "@/lib/settings";
-import { useTimeboxOpen } from "@/lib/timebox-store";
 import { PRIORITY_LABELS } from "@/lib/constants";
 import { softPill } from "@/lib/ui/chrome";
 import { localDateStr } from "@/lib/time-utils";
-import { IoSunny, IoMoon } from "react-icons/io5";
 
 export function GeneralSection() {
-  const { theme, setTheme } = useTheme();
   const { settings, update } = useSettings();
   const g = settings.general;
   const c = settings.calendar;
-  const [timeboxOpen, setTimeboxOpen] = useTimeboxOpen();
   const rollover = useMutation(api.tasks.rolloverOverdue);
   const [rolled, setRolled] = useState<number | null>(null);
 
   return (
     <>
-      <Section title="Appearance">
-        <Row label="Theme">
-          <Segmented layoutId="settings-theme" size="sm" value={theme} onChange={(v) => setTheme(v)}
-            items={[{ value: "light", icon: <IoSunny className="size-3.5" />, title: "Light" }, { value: "dark", icon: <IoMoon className="size-3.5" />, title: "Dark" }]} />
-        </Row>
-      </Section>
-
-      <Section title="Inbox" description="How the board opens and what sits beside it.">
-        <Row label="Default view">
-          <Segmented layoutId="settings-view" size="sm" value={g.defaultView} onChange={(v) => { update("general", { defaultView: v }); update("ui", { kanbanView: v }); }}
-            items={[{ value: "days", label: "Days" }, { value: "overview", label: "Overview" }]} />
-        </Row>
-        <Row label="Timebox panel" hint="The day grid beside the board">
-          <Toggle on={timeboxOpen} onChange={setTimeboxOpen} />
-        </Row>
-      </Section>
-
       <Section title="New tasks" description="Defaults applied when you add a task.">
         <Row label="Add new tasks to the">
           <Select value={g.newTaskPosition} onChange={(v) => update("general", { newTaskPosition: v })} options={[{ value: "top", label: "Top of the list" }, { value: "bottom", label: "Bottom of the list" }]} width="w-[170px]" />
